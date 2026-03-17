@@ -1,0 +1,1729 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>ともAI</title>
+  <style>
+    /* ===== リセット & ベース ===== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-from: #1a1a2e;
+      --bg-to: #16213e;
+      --orb-color: #7c6cf5;
+      --orb-glow: rgba(124, 108, 245, 0.4);
+      --accent: #a78bfa;
+      --text: #f0f0ff;
+      --text-sub: rgba(240, 240, 255, 0.6);
+      --card-bg: rgba(255, 255, 255, 0.07);
+      --card-border: rgba(255, 255, 255, 0.12);
+      --red: #f87171;
+      --green: #34d399;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, 'Hiragino Sans', 'Yu Gothic', system-ui, sans-serif;
+      background: linear-gradient(135deg, var(--bg-from) 0%, var(--bg-to) 100%);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ===== メインレイアウト ===== */
+    #app {
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 20px 32px;
+      position: relative;
+    }
+
+    /* ===== ヘッダー ===== */
+    .header {
+      width: 100%;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .settings-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .settings-btn:hover { background: rgba(255,255,255,0.12); }
+
+    /* ===== コンパニオン本体 ===== */
+    .companion-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      flex: 1;
+      justify-content: center;
+    }
+
+    .orb-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .orb-ring {
+      position: absolute;
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      border: 2px solid var(--orb-color);
+      opacity: 0.3;
+      animation: ring-breathe 3s ease-in-out infinite;
+    }
+    .orb-ring:nth-child(2) {
+      width: 230px;
+      height: 230px;
+      animation-delay: 0.5s;
+      opacity: 0.15;
+    }
+
+    @keyframes ring-breathe {
+      0%, 100% { transform: scale(1); opacity: 0.3; }
+      50% { transform: scale(1.06); opacity: 0.15; }
+    }
+
+    .orb {
+      width: 170px;
+      height: 170px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(167,139,250,0.5), rgba(124,108,245,0.2));
+      border: 2px solid rgba(167,139,250,0.5);
+      box-shadow: 0 0 40px var(--orb-glow), inset 0 0 30px rgba(124,108,245,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 72px;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.3s;
+      animation: orb-breathe 3s ease-in-out infinite;
+      user-select: none;
+      position: relative;
+      z-index: 1;
+    }
+
+    @keyframes orb-breathe {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 40px var(--orb-glow), inset 0 0 30px rgba(124,108,245,0.1); }
+      50% { transform: scale(1.04); box-shadow: 0 0 60px var(--orb-glow), inset 0 0 40px rgba(124,108,245,0.15); }
+    }
+
+    .orb.recording {
+      animation: orb-record 0.7s ease-in-out infinite;
+      border-color: var(--red);
+      box-shadow: 0 0 50px rgba(248,113,113,0.5), inset 0 0 30px rgba(248,113,113,0.1);
+    }
+
+    @keyframes orb-record {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    .orb.processing {
+      animation: orb-spin-glow 1.5s ease-in-out infinite;
+    }
+
+    @keyframes orb-spin-glow {
+      0%, 100% { box-shadow: 0 0 40px rgba(167,139,250,0.6); }
+      50% { box-shadow: 0 0 80px rgba(167,139,250,0.8); }
+    }
+
+    /* キャラクター名 */
+    .ai-name {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .ai-persona {
+      font-size: 13px;
+      color: var(--text-sub);
+      max-width: 240px;
+      text-align: center;
+      line-height: 1.5;
+    }
+
+    /* ===== ステータス ===== */
+    .status-area {
+      min-height: 28px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      color: var(--text-sub);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse-dot 1s ease-in-out infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    /* ===== タップヒント ===== */
+    .tap-hint {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-top: -8px;
+    }
+
+    /* ===== 会話パネル ===== */
+    .conv-panel {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .conv-bubble {
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 20px;
+      word-break: break-word;
+      transition: opacity 0.3s;
+    }
+
+    .conv-bubble.user {
+      background: rgba(124,108,245,0.2);
+      border: 1px solid rgba(124,108,245,0.3);
+      align-self: flex-end;
+      color: var(--text);
+    }
+
+    .conv-bubble.ai {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text);
+    }
+
+    .conv-bubble.ai.streaming {
+      border-color: rgba(167,139,250,0.5);
+    }
+
+    .bubble-label {
+      font-size: 10px;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+
+    /* ===== セットアップオーバーレイ ===== */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 10, 30, 0.85);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+      transition: opacity 0.4s;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .wizard-card {
+      background: rgba(26, 26, 50, 0.95);
+      border: 1px solid rgba(167,139,250,0.3);
+      border-radius: 24px;
+      padding: 32px 28px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+      position: relative;
+    }
+
+    .wizard-step { display: none; }
+    .wizard-step.active { display: block; }
+
+    .step-icon {
+      font-size: 52px;
+      text-align: center;
+      margin-bottom: 16px;
+      animation: icon-bounce 2s ease-in-out infinite;
+    }
+
+    @keyframes icon-bounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .wizard-title {
+      font-size: 20px;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    .wizard-desc {
+      font-size: 13px;
+      color: var(--text-sub);
+      text-align: center;
+      line-height: 1.7;
+      margin-bottom: 24px;
+    }
+
+    .wizard-input {
+      width: 100%;
+      padding: 14px 16px;
+      background: rgba(255,255,255,0.06);
+      border: 1.5px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      font-size: 16px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+      margin-bottom: 16px;
+    }
+    .wizard-input::placeholder { color: var(--text-sub); }
+    .wizard-input:focus { border-color: var(--accent); }
+
+    /* 入力例チップ */
+    .example-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .chip {
+      padding: 6px 14px;
+      background: rgba(124,108,245,0.15);
+      border: 1px solid rgba(124,108,245,0.3);
+      border-radius: 20px;
+      font-size: 12px;
+      color: var(--accent);
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .chip:hover { background: rgba(124,108,245,0.3); }
+
+    /* ボタン */
+    .btn-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #7c6cf5, #a78bfa);
+      color: white;
+      box-shadow: 0 4px 20px rgba(124,108,245,0.4);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(124,108,245,0.5); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .btn-secondary {
+      background: rgba(255,255,255,0.08);
+      color: var(--text-sub);
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.12); }
+
+    /* 音声録音ボタン（セットアップ内） */
+    .voice-input-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .voice-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(248,113,113,0.15);
+      border: 1.5px solid rgba(248,113,113,0.4);
+      font-size: 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+    .voice-btn:hover { background: rgba(248,113,113,0.25); }
+    .voice-btn.recording {
+      background: rgba(248,113,113,0.4);
+      animation: pulse-btn 0.8s ease-in-out infinite;
+    }
+
+    @keyframes pulse-btn {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+
+    .voice-hint { font-size: 12px; color: var(--text-sub); }
+
+    /* Step3: 完成画面 */
+    .result-orb {
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, rgba(167,139,250,0.5), rgba(124,108,245,0.2));
+      border: 2px solid rgba(167,139,250,0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 44px;
+      margin: 0 auto 16px;
+      animation: orb-breathe 3s ease-in-out infinite;
+    }
+
+    .result-name {
+      font-size: 24px;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 6px;
+    }
+
+    .result-greeting {
+      font-size: 14px;
+      color: var(--text-sub);
+      text-align: center;
+      line-height: 1.7;
+      margin-bottom: 24px;
+      font-style: italic;
+    }
+
+    /* ローディングスピナー */
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(167,139,250,0.2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 20px auto;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ===== 設定モーダル ===== */
+    .settings-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10,10,30,0.85);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 200;
+      padding: 0;
+      transition: opacity 0.3s;
+    }
+    .settings-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .settings-sheet {
+      background: rgba(22,22,46,0.98);
+      border: 1px solid rgba(167,139,250,0.2);
+      border-bottom: none;
+      border-radius: 24px 24px 0 0;
+      padding: 24px 24px 40px;
+      width: 100%;
+      max-width: 480px;
+      transform: translateY(0);
+      transition: transform 0.3s;
+    }
+    .settings-overlay.hidden .settings-sheet {
+      transform: translateY(100%);
+    }
+
+    .settings-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .settings-item {
+      margin-bottom: 16px;
+    }
+
+    .settings-label {
+      font-size: 12px;
+      color: var(--text-sub);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+
+    .settings-value {
+      font-size: 15px;
+      padding: 10px 14px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      min-height: 40px;
+      word-break: break-word;
+    }
+
+    .settings-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    /* ===== Step3b: リサーチ確認 ===== */
+    .confirm-box {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(167,139,250,0.2);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      font-size: 0.82rem;
+      line-height: 1.75;
+      color: var(--text-sub);
+      max-height: 120px;
+      overflow-y: auto;
+      text-align: left;
+    }
+    .confirm-box-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    .keyword-tag {
+      display: inline-block;
+      background: rgba(99,102,241,0.15);
+      border: 1px solid rgba(99,102,241,0.3);
+      border-radius: 6px;
+      padding: 3px 9px;
+      font-size: 11px;
+      color: #a5b4fc;
+      margin: 2px 2px 2px 0;
+      font-family: monospace;
+    }
+    .style-tag {
+      display: inline-block;
+      background: rgba(124,108,245,0.18);
+      border: 1px solid rgba(124,108,245,0.35);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 12px;
+      color: var(--accent);
+      margin: 3px 3px 3px 0;
+    }
+    /* ファクトチェック結果 */
+    .fact-check-box {
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      text-align: left;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .fact-check-box.ok  { background: rgba(34,197,94,0.1);  border: 1px solid rgba(34,197,94,0.3); }
+    .fact-check-box.warn{ background: rgba(234,179,8,0.1);  border: 1px solid rgba(234,179,8,0.3); }
+    .fact-check-box.ng  { background: rgba(239,68,68,0.1);  border: 1px solid rgba(239,68,68,0.3); }
+    .fact-icon { font-size: 20px; flex-shrink: 0; }
+    .fact-body { line-height: 1.6; flex: 1; }
+    .fact-verdict { font-weight: 700; margin-bottom: 2px; }
+    .fact-confidence { font-size: 11px; opacity: 0.7; }
+    .fact-notes { margin-top: 4px; font-size: 11px; opacity: 0.85; }
+
+    /* 不一致点・修正案 */
+    .issues-section {
+      background: rgba(239,68,68,0.07);
+      border: 1px solid rgba(239,68,68,0.25);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .corrections-section {
+      background: rgba(34,197,94,0.07);
+      border: 1px solid rgba(34,197,94,0.25);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .issue-item {
+      display: flex; gap: 6px; align-items: flex-start;
+      font-size: 12px; line-height: 1.6; margin-bottom: 4px; color: #fca5a5;
+    }
+    .correction-item {
+      display: flex; gap: 6px; align-items: flex-start;
+      font-size: 12px; line-height: 1.6; margin-bottom: 4px; color: #86efac;
+    }
+    .issue-item:last-child, .correction-item:last-child { margin-bottom: 0; }
+
+    /* リサーチ編集エリア */
+    .research-edit-area { margin-bottom: 12px; }
+    .research-edit-label {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--accent); margin-bottom: 6px;
+    }
+    .research-edit-hint {
+      font-size: 11px; color: var(--text-sub); margin-bottom: 6px; line-height: 1.5;
+    }
+    .research-textarea {
+      width: 100%; padding: 10px 12px;
+      background: rgba(255,255,255,0.06);
+      border: 1.5px solid rgba(255,255,255,0.15);
+      border-radius: 10px; color: var(--text);
+      font-size: 12px; line-height: 1.7; resize: vertical;
+      box-sizing: border-box; font-family: inherit; min-height: 100px;
+    }
+    .research-textarea:focus { outline: none; border-color: var(--accent); }
+    .add-correction-btn {
+      width: 100%; padding: 7px; margin-top: 6px;
+      background: rgba(34,197,94,0.1); border: 1px dashed rgba(34,197,94,0.4);
+      border-radius: 8px; color: #86efac; font-size: 12px; cursor: pointer;
+      transition: background 0.2s;
+    }
+    .add-correction-btn:hover { background: rgba(34,197,94,0.18); }
+
+    /* ===== 口調調整モーダル ===== */
+    .adjust-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10,10,30,0.85);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 300;
+      padding: 20px;
+      transition: opacity 0.25s;
+    }
+    .adjust-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .adjust-card {
+      background: rgba(22,22,46,0.98);
+      border: 1px solid rgba(167,139,250,0.3);
+      border-radius: 22px;
+      padding: 28px 24px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    .adjust-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .adjust-subtitle {
+      font-size: 12px;
+      color: var(--text-sub);
+      margin-bottom: 18px;
+      line-height: 1.6;
+    }
+    .current-style-area {
+      margin-bottom: 18px;
+    }
+    .mode-toggle {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .mode-btn {
+      flex: 1;
+      padding: 9px 6px;
+      border: 1.5px solid rgba(167,139,250,0.3);
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text-sub);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+    .mode-btn.active {
+      background: rgba(124,108,245,0.2);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .adjust-textarea {
+      width: 100%;
+      padding: 12px 14px;
+      background: rgba(255,255,255,0.06);
+      border: 1.5px solid rgba(255,255,255,0.15);
+      border-radius: 12px;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.6;
+      resize: vertical;
+      box-sizing: border-box;
+      font-family: inherit;
+      margin-bottom: 16px;
+      min-height: 80px;
+    }
+    .adjust-textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .adjust-textarea::placeholder { color: var(--text-sub); }
+
+    /* 設定シートの調整ボタン */
+    .btn-adjust {
+      width: 100%;
+      padding: 12px;
+      margin-bottom: 10px;
+      border: 1.5px solid rgba(124,108,245,0.4);
+      border-radius: 12px;
+      background: rgba(124,108,245,0.1);
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-adjust:hover { background: rgba(124,108,245,0.2); }
+  </style>
+</head>
+
+<body>
+<div id="app">
+  <!-- ヘッダー -->
+  <div class="header">
+    <div class="settings-btn" onclick="showSettings()">⚙️</div>
+  </div>
+
+  <!-- コンパニオン本体 -->
+  <div class="companion-area">
+    <div class="orb-wrapper">
+      <div class="orb-ring"></div>
+      <div class="orb-ring"></div>
+      <div class="orb" id="mainOrb" onclick="toggleRecording()">
+        <span id="orbEmoji">🤖</span>
+      </div>
+    </div>
+
+    <div class="ai-name" id="aiName">相棒</div>
+    <div class="ai-persona" id="aiPersona">タップして話しかけてね</div>
+
+    <div class="status-area" id="statusArea">
+      <span id="statusText">待機中</span>
+    </div>
+    <div class="tap-hint" id="tapHint">🎤 タップで録音 / もう一度タップで送信</div>
+  </div>
+
+  <!-- 会話パネル -->
+  <div class="conv-panel">
+    <div id="transcriptWrap" style="display:none;">
+      <div class="bubble-label">あなた</div>
+      <div class="conv-bubble user" id="transcriptBubble"></div>
+    </div>
+    <div id="replyWrap" style="display:none;">
+      <div class="bubble-label" id="replyLabel">相棒</div>
+      <div class="conv-bubble ai" id="replyBubble"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== セットアップウィザード ===== -->
+<div class="overlay" id="setupOverlay">
+  <div class="wizard-card">
+
+    <!-- Step 1: あなたの名前 -->
+    <div class="wizard-step active" id="step1">
+      <div class="step-icon">👋</div>
+      <div class="wizard-title">はじめまして！</div>
+      <div class="wizard-desc">
+        あなただけの相棒を一緒に作ろう！<br>
+        まず、あなたのお名前を教えてね。
+      </div>
+      <input class="wizard-input" type="text" id="inputUserName" placeholder="例: ハルト" maxlength="20" />
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="goStep2()">次へ →</button>
+      </div>
+    </div>
+
+    <!-- Step 2: キャラクター設定 -->
+    <div class="wizard-step" id="step2">
+      <div class="step-icon">🎨</div>
+      <div class="wizard-title">どんな相棒にしたい？</div>
+      <div class="wizard-desc">
+        話し方やキャラクターを自由に教えてね！<br>
+        声でも文字でも入力できるよ。
+      </div>
+
+      <!-- 入力例チップ -->
+      <div class="example-chips">
+        <span class="chip" onclick="setExample('エルモみたいに元気よく')">🔴 エルモみたいに元気よく</span>
+        <span class="chip" onclick="setExample('関西弁でフレンドリーに')">🌟 関西弁でフレンドリーに</span>
+        <span class="chip" onclick="setExample('クールでかっこよく')">😎 クールでかっこよく</span>
+        <span class="chip" onclick="setExample('猫みたいにのんびりと')">🐱 猫みたいにのんびりと</span>
+        <span class="chip" onclick="setExample('ドラえもん風に優しく')">🔵 ドラえもん風に優しく</span>
+        <span class="chip" onclick="setExample('敬語で丁寧に')">🎩 敬語で丁寧に</span>
+      </div>
+
+      <!-- 音声入力 -->
+      <div class="voice-input-row">
+        <button class="voice-btn" id="setupVoiceBtn" onclick="toggleSetupVoice()">🎤</button>
+        <div class="voice-hint" id="setupVoiceHint">ボタンを押して声で入力</div>
+      </div>
+
+      <input class="wizard-input" type="text" id="inputPersonality"
+             placeholder="例: エルモみたいに元気よく話して！" maxlength="80" />
+
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="goStep1()">← 戻る</button>
+        <button class="btn btn-primary" id="btnFinishSetup" onclick="finishSetup()">完成させる！🎉</button>
+      </div>
+    </div>
+
+    <!-- Step 3: リサーチ中 -->
+    <div class="wizard-step" id="step3">
+      <div class="step-icon">🔍</div>
+      <div class="wizard-title">キャラクターをリサーチ中…</div>
+      <div class="wizard-desc">インターネットでキャラクターの口調・特徴を調べています！</div>
+      <div class="spinner"></div>
+    </div>
+
+    <!-- Step 3b: リサーチ結果確認（キーワード・ファクトチェック付き） -->
+    <div class="wizard-step" id="step3b" style="max-height:75vh; overflow-y:auto; padding-right:4px;">
+      <div class="step-icon">🔎</div>
+      <div class="wizard-title">リサーチ結果を確認して！</div>
+      <div class="wizard-desc">以下の内容でAIを作成します。<br>ズレがあれば「修正する」で戻れます。</div>
+
+      <!-- キャラクター画像 -->
+      <div id="characterImageBox" style="display:none; text-align:center; margin-bottom:14px;">
+        <img id="characterImage" src="" alt="キャラクター画像"
+          style="max-width:100%; max-height:180px; border-radius:12px; object-fit:cover; box-shadow:0 4px 16px rgba(0,0,0,0.4);"
+          onerror="document.getElementById('characterImageBox').style.display='none';">
+      </div>
+
+      <!-- ファクトチェック結果 -->
+      <div class="fact-check-box ok" id="factCheckBox">
+        <div class="fact-icon" id="factIcon">✅</div>
+        <div class="fact-body">
+          <div class="fact-verdict" id="factVerdict">確認中…</div>
+          <div class="fact-confidence" id="factConfidence">信頼度: —</div>
+          <div class="fact-notes" id="factNotes"></div>
+        </div>
+      </div>
+
+      <!-- 検索キーワード -->
+      <div class="confirm-box" id="confirmKeywordsBox" style="display:none;">
+        <div class="confirm-box-title">🔍 使用した検索キーワード</div>
+        <div id="confirmKeywordsText"></div>
+      </div>
+
+      <!-- リサーチ結果 -->
+      <div class="confirm-box" id="confirmResearchBox" style="display:none;">
+        <div class="confirm-box-title">📋 リサーチ結果（口調・特徴）</div>
+        <div id="confirmResearchText"></div>
+      </div>
+
+      <!-- 不一致点 -->
+      <div class="issues-section" id="issuesSection" style="display:none;">
+        <div class="confirm-box-title" style="color:#fca5a5; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:8px;">
+          ❌ リサーチと異なる点
+        </div>
+        <div id="issuesList"></div>
+      </div>
+
+      <!-- 修正案 -->
+      <div class="corrections-section" id="correctionsSection" style="display:none;">
+        <div class="confirm-box-title" style="color:#86efac; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; margin-bottom:8px;">
+          ✨ 正しい特徴・修正案
+        </div>
+        <div id="correctionsList"></div>
+      </div>
+
+      <!-- リサーチ結果（編集可能） -->
+      <div class="research-edit-area">
+        <div class="research-edit-label">🗣️ AIへの口調指示（編集可能）</div>
+        <div class="research-edit-hint">
+          修正案を参考に直接編集できます。上の修正案をクリックすると末尾に追加されます。
+        </div>
+        <textarea class="research-textarea" id="editableResearch" placeholder="口調・話し方の指示を入力…"></textarea>
+        <button class="add-correction-btn" id="addAllCorrectionsBtn"
+          onclick="addAllCorrections()" style="display:none;">
+          ✨ 修正案をすべて追加する
+        </button>
+      </div>
+
+      <!-- リサーチ確定バナー（確定後に表示） -->
+      <div id="researchConfirmedBanner" style="display:none; background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.35); border-radius:10px; padding:10px 14px; margin-bottom:12px; font-size:12px; color:#86efac; display:none; align-items:center; gap:8px;">
+        <span>✅</span><span>リサーチ内容を確定しました。このままAIを生成できます。</span>
+      </div>
+
+      <div class="btn-row" style="margin-bottom:10px;">
+        <button class="btn btn-secondary" onclick="goStep2()">← キャラを変える</button>
+        <button class="btn btn-primary" id="btnConfirmResearch" onclick="lockResearch()">
+          📋 リサーチを確定する
+        </button>
+      </div>
+
+      <button class="btn btn-primary" id="btnGenerate"
+        onclick="confirmAndGenerate()"
+        style="width:100%; display:none; background:linear-gradient(135deg,#22c55e,#16a34a); box-shadow:0 4px 20px rgba(34,197,94,0.4);">
+        🎉 AIキャラクターを生成する
+      </button>
+    </div>
+
+    <!-- Step 4: 生成中 -->
+    <div class="wizard-step" id="step4">
+      <div class="step-icon">✨</div>
+      <div class="wizard-title">相棒を作っています…</div>
+      <div class="wizard-desc">AIがあなただけのキャラクターを作成中！</div>
+      <div class="spinner"></div>
+    </div>
+
+    <!-- Step 5: 完成！（旧step4） -->
+    <div class="wizard-step" id="step5">
+      <div class="result-orb" id="resultOrb">🤖</div>
+      <div class="result-name" id="resultName">相棒</div>
+      <div class="result-greeting" id="resultGreeting">よろしくね！</div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="closeSetup()">話しかけてみよう！</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ===== 設定シート ===== -->
+<div class="settings-overlay hidden" id="settingsOverlay" onclick="closeSettingsIfBackground(event)">
+  <div class="settings-sheet">
+    <div class="settings-title">⚙️ 現在の設定</div>
+
+    <div class="settings-item">
+      <div class="settings-label">あなたの名前</div>
+      <div class="settings-value" id="sv-user">—</div>
+    </div>
+    <div class="settings-item">
+      <div class="settings-label">相棒の名前</div>
+      <div class="settings-value" id="sv-ainame">—</div>
+    </div>
+    <div class="settings-item">
+      <div class="settings-label">キャラクター設定</div>
+      <div class="settings-value" id="sv-personality">—</div>
+    </div>
+    <div class="settings-item">
+      <div class="settings-label">話し方ルール</div>
+      <div class="settings-value" id="sv-style">—</div>
+    </div>
+
+    <button class="btn-adjust" onclick="openAdjustModal()">🎨 口調を調整・追加する</button>
+
+    <div class="settings-row">
+      <button class="btn btn-secondary" onclick="closeSettings()">閉じる</button>
+      <button class="btn btn-primary" onclick="resetAndResetup()">🔄 最初からやり直す</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 口調調整モーダル ===== -->
+<div class="adjust-overlay hidden" id="adjustOverlay" onclick="closeAdjustIfBackground(event)">
+  <div class="adjust-card">
+    <div class="adjust-title">🎨 口調を調整する</div>
+    <div class="adjust-subtitle">現在の口調を維持したまま追加、<br>または完全に新しい口調に置き換えられます。</div>
+
+    <div class="current-style-area">
+      <div class="confirm-box-title" style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--accent); margin-bottom:8px;">現在の話し方ルール</div>
+      <div id="adjustCurrentStyle"></div>
+    </div>
+
+    <div class="mode-toggle">
+      <button class="mode-btn active" id="modeAddBtn" onclick="setAdjustMode('add')">➕ 追加する</button>
+      <button class="mode-btn" id="modeReplaceBtn" onclick="setAdjustMode('replace')">🔄 置き換える</button>
+      <button class="mode-btn" id="modeEditBtn" onclick="setAdjustMode('edit')">✏️ 直接編集</button>
+    </div>
+
+    <div style="font-size:12px; color:var(--text-sub); margin-bottom:8px;" id="adjustModeDesc">
+      現在の口調に新しい要素を追加します
+    </div>
+
+    <textarea class="adjust-textarea" id="adjustInput"
+      placeholder="例: さらに関西弁も混ぜて&#10;例: もっとクールに、短く&#10;例: 語尾に「にゃ」を付けて" maxlength="500"></textarea>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="closeAdjustModal()">キャンセル</button>
+      <button class="btn btn-primary" id="btnApplyAdjust" onclick="applyAdjust()">変更する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =============================================================================
+// 状態管理
+// =============================================================================
+let mediaRecorder = null;
+let chunks = [];
+let isRecording = false;
+let audioQueue = [];
+let isPlaying = false;
+let audioCtx = null;
+let currentSettings = {};
+
+// セットアップ内の音声録音
+let setupRecorder = null;
+let setupChunks = [];
+let isSetupRecording = false;
+
+// セットアップ中の一時保存データ
+let pendingDescription = "";
+let pendingResearch = "";
+let pendingKeywords = [];
+let pendingFactCheck = null;
+let pendingImageUrl = "";
+
+// 口調調整モーダルの状態
+let adjustMode = "add";
+
+const orb = document.getElementById("mainOrb");
+const orbEmoji = document.getElementById("orbEmoji");
+const aiNameEl = document.getElementById("aiName");
+const aiPersonaEl = document.getElementById("aiPersona");
+const statusText = document.getElementById("statusText");
+const statusArea = document.getElementById("statusArea");
+const replyLabel = document.getElementById("replyLabel");
+
+// =============================================================================
+// 初期化
+// =============================================================================
+async function init() {
+  const res = await fetch("/api/setup/status");
+  const data = await res.json();
+  currentSettings = data;
+
+  if (!data.setup_complete) {
+    document.getElementById("setupOverlay").classList.remove("hidden");
+  } else {
+    document.getElementById("setupOverlay").classList.add("hidden");
+    applyCharacter(data.ai_name, data.ai_emoji);
+    await refreshSettings();
+  }
+}
+
+function applyCharacter(name, emoji) {
+  aiNameEl.textContent = name || "相棒";
+  orbEmoji.textContent = emoji || "🤖";
+  replyLabel.textContent = name || "相棒";
+}
+
+async function refreshSettings() {
+  try {
+    const res = await fetch("/settings");
+    currentSettings = await res.json();
+    applyCharacter(currentSettings.ai_name, currentSettings.ai_emoji);
+    aiPersonaEl.textContent = currentSettings.persona || "タップして話しかけてね";
+    // 設定シートも更新
+    document.getElementById("sv-user").textContent = currentSettings.user_name || "—";
+    document.getElementById("sv-ainame").textContent = currentSettings.ai_name || "—";
+    document.getElementById("sv-personality").textContent = currentSettings.personality_prompt || "—";
+    const styles = currentSettings.style_instructions || [];
+    const styleEl = document.getElementById("sv-style");
+    if (styles.length > 0) {
+      styleEl.innerHTML = styles.map(s => `<span class="style-tag">${s}</span>`).join(" ");
+    } else {
+      styleEl.textContent = "—";
+    }
+  } catch (e) {}
+}
+
+// =============================================================================
+// セットアップウィザード
+// =============================================================================
+function goStep1() {
+  showStep("step1");
+}
+
+function goStep2() {
+  const name = document.getElementById("inputUserName").value.trim();
+  if (!name) {
+    document.getElementById("inputUserName").focus();
+    document.getElementById("inputUserName").style.borderColor = "var(--red)";
+    setTimeout(() => {
+      document.getElementById("inputUserName").style.borderColor = "";
+    }, 1500);
+    return;
+  }
+  showStep("step2");
+}
+
+function setExample(text) {
+  document.getElementById("inputPersonality").value = text;
+}
+
+// Phase 1: リサーチ → ファクトチェック → 確認画面(step3b)で停止
+async function finishSetup() {
+  const userName = document.getElementById("inputUserName").value.trim();
+  const description = document.getElementById("inputPersonality").value.trim();
+  if (!description) {
+    document.getElementById("inputPersonality").focus();
+    document.getElementById("inputPersonality").style.borderColor = "var(--red)";
+    setTimeout(() => {
+      document.getElementById("inputPersonality").style.borderColor = "";
+    }, 1500);
+    return;
+  }
+
+  pendingDescription = description;
+  pendingResearch = "";
+  pendingKeywords = [];
+  pendingFactCheck = null;
+  pendingImageUrl = "";
+  showStep("step3");
+
+  try {
+    const researchRes = await fetch("/api/setup/research", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ description }),
+    });
+    const rd = await researchRes.json();
+    pendingResearch = rd.research || "";
+    pendingKeywords = rd.keywords || [];
+    pendingFactCheck = rd.fact_check || null;
+    pendingImageUrl = rd.image_url || "";
+  } catch (e) {
+    console.warn("Research failed:", e);
+  }
+
+  // ① ファクトチェック結果を表示
+  const fcBox = document.getElementById("factCheckBox");
+  const fcIcon = document.getElementById("factIcon");
+  const fcVerdict = document.getElementById("factVerdict");
+  const fcConf = document.getElementById("factConfidence");
+  const fcNotes = document.getElementById("factNotes");
+
+  if (pendingFactCheck && pendingFactCheck.verdict !== "リサーチ結果なし") {
+    const fc = pendingFactCheck;
+    fcVerdict.textContent = fc.verdict || "確認済み";
+    fcConf.textContent = `信頼度: ${fc.confidence || "—"}`;
+    fcNotes.textContent = fc.notes || "";
+
+    fcBox.className = "fact-check-box";
+    if (fc.confidence === "高い") {
+      fcBox.classList.add("ok");
+      fcIcon.textContent = "✅";
+    } else if (fc.confidence === "低い") {
+      fcBox.classList.add("ng");
+      fcIcon.textContent = "⚠️";
+    } else {
+      fcBox.classList.add("warn");
+      fcIcon.textContent = "🔶";
+    }
+  } else {
+    // リサーチ結果なし：LLMの知識だけで生成
+    fcBox.className = "fact-check-box warn";
+    fcIcon.textContent = "🔶";
+    fcVerdict.textContent = "Web検索の結果が取得できませんでした";
+    fcConf.textContent = "AIの学習データのみで生成します（精度は下がる場合があります）";
+    fcNotes.textContent = "";
+  }
+
+  // ② 検索キーワードを表示
+  const kwBox = document.getElementById("confirmKeywordsBox");
+  const kwText = document.getElementById("confirmKeywordsText");
+  if (pendingKeywords.length > 0) {
+    kwText.innerHTML = pendingKeywords
+      .map(k => `<span class="keyword-tag">${k}</span>`)
+      .join(" ");
+    kwBox.style.display = "block";
+  } else {
+    kwBox.style.display = "none";
+  }
+
+  // ③ リサーチ結果を表示
+  const researchBox = document.getElementById("confirmResearchBox");
+  const researchText = document.getElementById("confirmResearchText");
+  if (pendingResearch) {
+    researchText.innerHTML = pendingResearch.replace(/・/g, "<br>・").replace(/\n/g, "<br>");
+    researchBox.style.display = "block";
+  } else {
+    researchBox.style.display = "none";
+  }
+
+  // ④ 不一致点を表示
+  const issues = pendingFactCheck?.issues || [];
+  const issuesSection = document.getElementById("issuesSection");
+  const issuesList = document.getElementById("issuesList");
+  if (issues.length > 0) {
+    issuesList.innerHTML = issues.map(i =>
+      `<div class="issue-item"><span>❌</span><span>${i}</span></div>`
+    ).join("");
+    issuesSection.style.display = "block";
+  } else {
+    issuesSection.style.display = "none";
+  }
+
+  // ⑤ 修正案を表示（クリックで編集エリアに追加）
+  const corrections = pendingFactCheck?.corrections || [];
+  const correctionsSection = document.getElementById("correctionsSection");
+  const correctionsList = document.getElementById("correctionsList");
+  const addAllBtn = document.getElementById("addAllCorrectionsBtn");
+  if (corrections.length > 0) {
+    correctionsList.innerHTML = corrections.map((c, i) =>
+      `<div class="correction-item" style="cursor:pointer;" onclick="addCorrectionToEdit(${i})" title="クリックで編集欄に追加">
+        <span>✨</span><span>${c}</span>
+        <span style="margin-left:auto;font-size:10px;opacity:0.6;">＋追加</span>
+      </div>`
+    ).join("");
+    correctionsSection.style.display = "block";
+    addAllBtn.style.display = "block";
+  } else {
+    correctionsSection.style.display = "none";
+    addAllBtn.style.display = "none";
+  }
+
+  // ⑥ 編集可能テキストエリアに初期値をセット
+  const editArea = document.getElementById("editableResearch");
+  if (pendingResearch) {
+    editArea.value = pendingResearch;
+  } else {
+    editArea.value = description + "らしい話し方で話してください。";
+  }
+
+  // ⑦ キャラクター画像を表示
+  const imgBox = document.getElementById("characterImageBox");
+  const imgEl = document.getElementById("characterImage");
+  if (pendingImageUrl) {
+    imgEl.src = pendingImageUrl;
+    imgBox.style.display = "block";
+  } else {
+    imgBox.style.display = "none";
+  }
+
+  showStep("step3b");
+}
+
+// リサーチを確定してAI生成ボタンを表示
+function lockResearch() {
+  const area = document.getElementById("editableResearch");
+  area.readOnly = true;
+  area.style.opacity = "0.7";
+  document.getElementById("btnConfirmResearch").style.display = "none";
+  const addAllBtn = document.getElementById("addAllCorrectionsBtn");
+  if (addAllBtn) addAllBtn.style.display = "none";
+  const banner = document.getElementById("researchConfirmedBanner");
+  if (banner) banner.style.display = "flex";
+  const genBtn = document.getElementById("btnGenerate");
+  genBtn.style.display = "block";
+  genBtn.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+// 修正案を編集エリアに追加
+function addCorrectionToEdit(index) {
+  const corrections = pendingFactCheck?.corrections || [];
+  const c = corrections[index];
+  if (!c) return;
+  const area = document.getElementById("editableResearch");
+  const cur = area.value.trimEnd();
+  area.value = cur ? cur + "\n・" + c : "・" + c;
+  area.style.borderColor = "var(--accent)";
+  setTimeout(() => { area.style.borderColor = ""; }, 800);
+}
+
+function addAllCorrections() {
+  const corrections = pendingFactCheck?.corrections || [];
+  if (!corrections.length) return;
+  const area = document.getElementById("editableResearch");
+  const cur = area.value.trimEnd();
+  const toAdd = corrections.map(c => "・" + c).join("\n");
+  area.value = cur ? cur + "\n" + toAdd : toAdd;
+  area.style.borderColor = "#86efac";
+  setTimeout(() => { area.style.borderColor = ""; }, 800);
+}
+
+// Phase 2: 確認後に人格生成（編集後のリサーチ内容を使用）
+async function confirmAndGenerate() {
+  const userName = document.getElementById("inputUserName").value.trim();
+  // 編集テキストエリアの内容を使用（ユーザーが修正した可能性あり）
+  const editedResearch = document.getElementById("editableResearch").value.trim();
+  showStep("step4");
+
+  try {
+    const res = await fetch("/api/setup/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user_name: userName,
+        description: pendingDescription,
+        research: editedResearch || pendingResearch,
+      }),
+    });
+    const data = await res.json();
+
+    document.getElementById("resultOrb").textContent = data.ai_emoji || "🤖";
+    document.getElementById("resultName").textContent = data.ai_name || "相棒";
+    document.getElementById("resultGreeting").textContent = `"${data.greeting}"`;
+    showStep("step5");
+
+    if (data.greeting_audio_url) {
+      await playUrl(data.greeting_audio_url);
+    }
+    await refreshSettings();
+  } catch (e) {
+    console.error(e);
+    showStep("step2");
+    alert("エラーが発生しました。もう一度試してね！");
+  }
+}
+
+function closeSetup() {
+  document.getElementById("setupOverlay").classList.add("hidden");
+}
+
+function showStep(id) {
+  document.querySelectorAll(".wizard-step").forEach(el => el.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+async function speakSetupQuestion(text) {
+  try {
+    const res = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const data = await res.json();
+    if (data.audio_url) await playUrl(data.audio_url);
+  } catch (e) {}
+}
+
+// セットアップ内音声入力
+async function toggleSetupVoice() {
+  const btn = document.getElementById("setupVoiceBtn");
+  const hint = document.getElementById("setupVoiceHint");
+
+  if (!isSetupRecording) {
+    // 録音開始
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    setupChunks = [];
+    setupRecorder = new MediaRecorder(stream);
+    setupRecorder.ondataavailable = e => { if (e.data.size > 0) setupChunks.push(e.data); };
+    setupRecorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(setupChunks, { type: setupRecorder.mimeType || "audio/webm" });
+      hint.textContent = "認識中…";
+      try {
+        const fd = new FormData();
+        fd.append("audio", blob, "setup.webm");
+        const res = await fetch("/api/stt", { method: "POST", body: fd });
+        const data = await res.json();
+        if (data.transcript) {
+          document.getElementById("inputPersonality").value = data.transcript;
+          hint.textContent = "✅ 認識完了！";
+        } else {
+          hint.textContent = "もう一度試してね";
+        }
+      } catch (e) {
+        hint.textContent = "エラーが発生しました";
+      }
+    };
+    setupRecorder.start();
+    isSetupRecording = true;
+    btn.classList.add("recording");
+    btn.textContent = "⏹";
+    hint.textContent = "録音中… もう一度押して停止";
+  } else {
+    // 録音停止
+    setupRecorder.stop();
+    isSetupRecording = false;
+    btn.classList.remove("recording");
+    btn.textContent = "🎤";
+  }
+}
+
+// =============================================================================
+// 設定シート
+// =============================================================================
+function showSettings() {
+  refreshSettings();
+  document.getElementById("settingsOverlay").classList.remove("hidden");
+}
+
+function closeSettings() {
+  document.getElementById("settingsOverlay").classList.add("hidden");
+}
+
+function closeSettingsIfBackground(e) {
+  if (e.target === document.getElementById("settingsOverlay")) closeSettings();
+}
+
+// =============================================================================
+// 口調調整モーダル
+// =============================================================================
+function openAdjustModal() {
+  // 現在のスタイル表示を更新
+  const styleEl = document.getElementById("adjustCurrentStyle");
+  const styles = currentSettings.style_instructions || [];
+  if (styles.length > 0) {
+    styleEl.innerHTML = styles.map(s =>
+      `<span class="style-tag">${s}</span>`
+    ).join(" ");
+  } else {
+    styleEl.innerHTML = '<span style="color:var(--text-sub);font-size:13px;">未設定</span>';
+  }
+  document.getElementById("adjustInput").value = "";
+  setAdjustMode("add");
+  closeSettings();
+  document.getElementById("adjustOverlay").classList.remove("hidden");
+}
+
+function closeAdjustModal() {
+  document.getElementById("adjustOverlay").classList.add("hidden");
+}
+
+function closeAdjustIfBackground(e) {
+  if (e.target === document.getElementById("adjustOverlay")) closeAdjustModal();
+}
+
+function setAdjustMode(mode) {
+  adjustMode = mode;
+  document.getElementById("modeAddBtn").classList.toggle("active", mode === "add");
+  document.getElementById("modeReplaceBtn").classList.toggle("active", mode === "replace");
+  document.getElementById("modeEditBtn").classList.toggle("active", mode === "edit");
+  const desc = document.getElementById("adjustModeDesc");
+  const input = document.getElementById("adjustInput");
+  if (mode === "add") {
+    desc.textContent = "現在の口調に新しい要素を追加します（例: 関西弁のエルモ）";
+    input.placeholder = "例: さらに関西弁も混ぜて\n例: 語尾に「にゃ」を付けて";
+    input.value = "";
+    input.readOnly = false;
+    input.style.opacity = "";
+  } else if (mode === "replace") {
+    desc.textContent = "現在の口調をすべて削除して、新しい口調に置き換えます";
+    input.placeholder = "例: クールで無口なキャラに変えて\n例: 敬語で丁寧に話して";
+    input.value = "";
+    input.readOnly = false;
+    input.style.opacity = "";
+  } else {
+    desc.textContent = "現在のルールを直接テキストで編集できます。1行1ルールで入力してください。";
+    const styles = currentSettings.style_instructions || [];
+    input.value = styles.join("\n");
+    input.placeholder = "例: 語尾に「だよ！」を使う\n例: 明るく元気に短い文で話す";
+    input.readOnly = false;
+    input.style.opacity = "";
+  }
+}
+
+async function applyAdjust() {
+  const instruction = document.getElementById("adjustInput").value.trim();
+  if (!instruction) {
+    document.getElementById("adjustInput").focus();
+    document.getElementById("adjustInput").style.borderColor = "var(--red)";
+    setTimeout(() => { document.getElementById("adjustInput").style.borderColor = ""; }, 1500);
+    return;
+  }
+
+  const btn = document.getElementById("btnApplyAdjust");
+  btn.disabled = true;
+  btn.textContent = "変更中…";
+
+  try {
+    const res = await fetch("/api/personality/adjust", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ instruction, mode: adjustMode }),
+    });
+    const data = await res.json();
+
+    closeAdjustModal();
+    await refreshSettings();
+
+    // UIに反映
+    if (data.ai_name) {
+      document.getElementById("aiName").textContent = data.ai_name;
+    }
+    if (data.ai_emoji) {
+      document.getElementById("orbEmoji").textContent = data.ai_emoji;
+    }
+
+    // 変更完了メッセージを会話欄に表示
+    const modeLabel = adjustMode === "add" ? "追加" : adjustMode === "edit" ? "直接編集" : "置き換え";
+    showReply(`口調を${modeLabel}しました！`);
+
+  } catch (e) {
+    console.error(e);
+    alert("変更に失敗しました。もう一度お試しください。");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "変更する";
+  }
+}
+
+async function resetAndResetup() {
+  if (!confirm("設定をリセットして最初からセットアップしますか？")) return;
+  await fetch("/save_settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ai_name: null, ai_emoji: null }),
+  });
+  // setup_complete を false にするため settings.json を直接操作する代わりに
+  // サーバー側の reset エンドポイントを叩く（ここでは talk_text の reset コマンドを流用）
+  await fetch("/talk_text", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: "設定をリセット", return_audio: false }),
+  });
+  closeSettings();
+  location.reload();
+}
+
+// =============================================================================
+// メイン録音 & 会話
+// =============================================================================
+function setStatus(text, dot = false) {
+  statusText.textContent = text;
+  const existingDot = statusArea.querySelector(".status-dot");
+  if (dot && !existingDot) {
+    const d = document.createElement("span");
+    d.className = "status-dot";
+    statusArea.prepend(d);
+  } else if (!dot && existingDot) {
+    existingDot.remove();
+  }
+}
+
+function showTranscript(text) {
+  const wrap = document.getElementById("transcriptWrap");
+  const bubble = document.getElementById("transcriptBubble");
+  bubble.textContent = text;
+  wrap.style.display = text ? "block" : "none";
+}
+
+function showReply(text, streaming = false) {
+  const wrap = document.getElementById("replyWrap");
+  const bubble = document.getElementById("replyBubble");
+  bubble.textContent = text;
+  wrap.style.display = text ? "block" : "none";
+  bubble.classList.toggle("streaming", streaming);
+}
+
+function appendReply(token) {
+  const bubble = document.getElementById("replyBubble");
+  bubble.textContent += token;
+  document.getElementById("replyWrap").style.display = "block";
+}
+
+async function toggleRecording() {
+  if (isRecording) {
+    // 録音停止 → 送信
+    isRecording = false;
+    mediaRecorder.stop();
+    orb.classList.remove("recording");
+    setStatus("送信中…", true);
+    orb.classList.add("processing");
+  } else {
+    // 録音開始
+    showTranscript("");
+    showReply("");
+    audioQueue = [];
+    isPlaying = false;
+    chunks = [];
+
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(chunks, { type: mediaRecorder.mimeType || "audio/webm" });
+      sendViaWebSocket(blob);
+    };
+    mediaRecorder.start();
+    isRecording = true;
+    orb.classList.add("recording");
+    setStatus("録音中… もう一度タップで送信", true);
+  }
+}
+
+// =============================================================================
+// WebSocket
+// =============================================================================
+function getWsUrl() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  return `${proto}//${location.host}/ws/talk`;
+}
+
+function sendViaWebSocket(blob) {
+  const ws = new WebSocket(getWsUrl());
+  ws.binaryType = "arraybuffer";
+
+  ws.onopen = () => blob.arrayBuffer().then(buf => ws.send(buf));
+
+  ws.onmessage = async (event) => {
+    if (event.data instanceof ArrayBuffer) {
+      enqueueAudio(event.data);
+      return;
+    }
+
+    const msg = JSON.parse(event.data);
+    switch (msg.type) {
+      case "status": {
+        const labels = {
+          converting: "🔄 変換中…",
+          recognizing: "🗣️ 認識中…",
+          generating: "🤖 考え中…",
+          generating_personality: "✨ キャラクター変更中…",
+        };
+        setStatus(labels[msg.step] || msg.step, true);
+        break;
+      }
+      case "transcript":
+        showTranscript(msg.text);
+        break;
+
+      case "token":
+        appendReply(msg.text);
+        document.getElementById("replyBubble").classList.add("streaming");
+        break;
+
+      case "command":
+        showReply(msg.reply);
+        setStatus(`⚙️ 設定変更: ${msg.command_type}`, false);
+        if (msg.ai_name) applyCharacter(msg.ai_name, msg.ai_emoji);
+        break;
+
+      case "personality_changed":
+        applyCharacter(msg.ai_name, msg.ai_emoji);
+        aiPersonaEl.textContent = msg.persona || "";
+        showReply(msg.reply);
+        setStatus("✨ キャラクター変更完了！", false);
+        await refreshSettings();
+        break;
+
+      case "done":
+        if (msg.reply) showReply(msg.reply);
+        document.getElementById("replyBubble").classList.remove("streaming");
+        orb.classList.remove("processing", "recording");
+        setStatus("タップして話しかけてね", false);
+        ws.close();
+        break;
+
+      case "error":
+        setStatus("❌ " + msg.message, false);
+        orb.classList.remove("processing", "recording");
+        ws.close();
+        break;
+    }
+  };
+
+  ws.onerror = () => sendViaRest(blob);
+  ws.onclose = () => orb.classList.remove("processing");
+}
+
+// REST フォールバック
+async function sendViaRest(blob) {
+  try {
+    const fd = new FormData();
+    fd.append("audio", blob, "recording.webm");
+    const res = await fetch("/talk_audio", { method: "POST", body: fd });
+    const data = await res.json();
+    showTranscript(data.transcript || "");
+    showReply(data.reply || "");
+    if (data.ai_name) applyCharacter(data.ai_name, data.ai_emoji);
+    if (data.audio_url) await playUrl(data.audio_url);
+    setStatus("タップして話しかけてね", false);
+  } catch (e) {
+    setStatus("❌ エラーが発生しました", false);
+  } finally {
+    orb.classList.remove("processing", "recording");
+  }
+}
+
+// =============================================================================
+// 音声再生
+// =============================================================================
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function enqueueAudio(arrayBuf) {
+  audioQueue.push(arrayBuf);
+  if (!isPlaying) playNext();
+}
+
+async function playNext() {
+  if (audioQueue.length === 0) { isPlaying = false; return; }
+  isPlaying = true;
+  const buf = audioQueue.shift();
+  try {
+    const ctx = getAudioCtx();
+    const audioBuf = await ctx.decodeAudioData(buf);
+    const src = ctx.createBufferSource();
+    src.buffer = audioBuf;
+    src.connect(ctx.destination);
+    src.onended = playNext;
+    src.start();
+  } catch (e) {
+    playNext();
+  }
+}
+
+async function playUrl(url) {
+  return new Promise(async (resolve) => {
+    try {
+      const res = await fetch(url);
+      const buf = await res.arrayBuffer();
+      const ctx = getAudioCtx();
+      const audioBuf = await ctx.decodeAudioData(buf);
+      const src = ctx.createBufferSource();
+      src.buffer = audioBuf;
+      src.connect(ctx.destination);
+      src.onended = resolve;
+      src.start();
+    } catch (e) { resolve(); }
+  });
+}
+
+// =============================================================================
+// 起動
+// =============================================================================
+init();
+</script>
+</body>
+</html>

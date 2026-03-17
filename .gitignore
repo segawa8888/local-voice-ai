@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# 環境変数・APIキー（絶対にコミットしない）
+.env
+
+# データ・音声ファイル
+data/*.wav
+data/*.mp3
+data/history.sqlite
+data/settings.json
+tmp_audio/
+*.wav
+
+# ログ
+*.log
+nohup.out
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
